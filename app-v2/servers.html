@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="本地持久化管理 NPU 监控服务器，支持导入、筛选、编辑和应用配置。" />
+    <title>服务器信息管理 · 算力资源看板</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./management.css" />
+  </head>
+  <body>
+    <main class="dashboard-shell management-shell">
+      <nav class="page-nav" aria-label="主导航">
+        <a class="nav-brand" href="./index.html" aria-label="算力资源看板首页">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></svg>
+          <span>SHARED COMPUTE</span>
+        </a>
+        <div class="nav-links">
+          <a href="./index.html">NPU 实时监控</a>
+          <a href="./servers.html" aria-current="page">服务器信息管理</a>
+        </div>
+      </nav>
+
+      <header class="page-header management-header">
+        <div>
+          <p class="brand-label">CONFIGURATION</p>
+          <h1>服务器信息管理</h1>
+          <p class="subtitle">集中维护连接配置；保存后不会自动重连，应用到监控时才生效。</p>
+        </div>
+        <div class="header-actions">
+          <button class="button secondary" id="import-button" type="button">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 15v5h16v-5"/></svg>
+            导入 service_info.txt
+          </button>
+          <button class="button primary" id="add-button" type="button">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            新增服务器
+          </button>
+        </div>
+      </header>
+      <input id="import-file" type="file" accept=".txt,.md,text/plain,text/markdown" hidden />
+
+      <section class="config-notice" id="pending-notice" hidden>
+        <div>
+          <strong>配置尚未应用</strong>
+          <p>当前监控仍使用上次应用的配置。应用时会停止并重建本版监控线程和专用 SSH 守护进程。</p>
+        </div>
+        <button class="button primary" id="apply-button" type="button">应用到监控</button>
+      </section>
+
+      <section class="management-summary" aria-label="配置汇总">
+        <div><span>服务器总数</span><strong id="server-total">0</strong></div>
+        <div><span>已启用监控</span><strong id="enabled-total">0</strong><small id="monitor-limit">最多 8 台</small></div>
+        <div><span>密码已配置</span><strong id="credential-total">0</strong><small>Windows DPAPI 加密</small></div>
+        <div><span>本地配置版本</span><strong id="revision-total">—</strong><small id="save-status">正在读取</small></div>
+      </section>
+
+      <section class="system-settings" aria-labelledby="settings-title">
+        <div class="settings-heading">
+          <div><h2 id="settings-title">系统参数</h2><p>参数保存在本机 <code>data/settings.json</code>，重启后仍会保留。</p></div>
+          <span>上次使用端口：<strong id="last-port">7100</strong></span>
+        </div>
+        <form id="settings-form" class="settings-form">
+          <label>最多监控服务器数量<input id="max-monitor-servers" name="maxMonitorServers" type="number" min="1" max="128" required value="8" /><small>可配置 1～128 台，默认 8 台</small></label>
+          <label>SSH 守护进程窗口<select id="ssh-daemon-window" name="sshDaemonWindow"><option value="hidden">隐藏</option><option value="minimized">最小化</option><option value="maximized">最大化</option><option value="normal">正常显示</option></select><small>在下次创建 SSH 守护进程时生效</small></label>
+          <label>npu-smi 查询间隔（秒）<input id="npu-poll-interval" name="npuPollIntervalSeconds" type="number" min="1" max="3600" step="1" required value="2" /><small>可配置 1～3600 秒，默认 2 秒；保存后对后续采集生效</small></label>
+          <button class="button secondary" id="save-settings-button" type="submit">保存系统参数</button>
+        </form>
+      </section>
+
+      <section class="management-panel" aria-label="服务器配置列表">
+        <div class="management-toolbar">
+          <label class="search-box management-search">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <span class="sr-only">搜索服务器</span>
+            <input id="server-search" type="search" placeholder="搜索名称、IP、账号、型号或备注" autocomplete="off" />
+          </label>
+          <label class="status-select">
+            <span class="sr-only">筛选服务器</span>
+            <select id="server-filter">
+              <option value="all">全部服务器</option>
+              <option value="enabled">已启用监控</option>
+              <option value="disabled">未启用监控</option>
+              <option value="no-password">密码未配置</option>
+              <option value="incomplete">需完善配置</option>
+            </select>
+          </label>
+        </div>
+        <div class="table-meta"><span id="server-count">正在加载服务器配置…</span><span>密码不会显示或返回浏览器</span></div>
+
+        <div class="server-table-wrap" id="table-wrap" hidden>
+          <table class="server-table">
+            <thead><tr><th scope="col">监控</th><th scope="col">服务器</th><th scope="col">地址 / 账号</th><th scope="col">NPU 配置</th><th scope="col">凭据</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead>
+            <tbody id="server-rows"></tbody>
+          </table>
+        </div>
+        <div class="server-card-list" id="server-cards" hidden></div>
+        <section class="empty-state" id="server-empty">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></svg>
+          <h2 id="server-empty-title">正在读取配置</h2>
+          <p id="server-empty-description">服务器信息仅保存在本机。</p>
+          <button class="button secondary" id="reset-filters" type="button" hidden>清除筛选</button>
+        </section>
+      </section>
+      <p class="security-footnote">配置保存在本机 JSON 文件中。密码经当前 Windows 用户的 DPAPI 加密，网页只接收“已配置／未配置”状态。</p>
+    </main>
+
+    <div id="dialog-root"></div>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script type="module" src="./servers.js"></script>
+  </body>
+</html>

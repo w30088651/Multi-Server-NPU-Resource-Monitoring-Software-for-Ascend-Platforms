@@ -1,0 +1,43 @@
+# 真实服务器配置与本地持久化（禁止提交）
+service_info.txt
+app-v2/service_info.txt
+app-v2/data/
+
+# SSH 主机密钥、实例状态、令牌和日志
+ssh-manager-run/known_hosts
+ssh-manager-run/.ssh-manager/
+ssh-manager-run/.ssh-manager-instances/
+**/.ssh-manager/
+**/.ssh-manager-instances/
+**/daemon.json
+*.log
+
+# Python 虚拟环境与缓存
+.venv/
+**/.venv/
+__pycache__/
+*.py[cod]
+
+# Node 与前端构建产物
+node_modules/
+dist/
+dist-ssr/
+
+# 便携运行时、编译产物和发布包
+runtime/
+deliverables/
+*.exe
+*.zip
+
+# 测试及临时文件
+launcher/.validation*/
+**/.dashboard-zip-verify-*/
+**/.ssh-window-test-*/
+*.tmp
+*.local
+
+# 编辑器与操作系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
